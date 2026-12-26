@@ -1,0 +1,2 @@
+/* In the web version the actions of the desktop program come from the outer page. */
+(() => { const r = parent !== self && parent.ruznoma; if (!r) { location.replace('./'); return; } if (location.pathname.endsWith('/gate.html')) window.gate = r.gate; else window.desk = { ...r.desk, web: true, prefs: r.prefs }; for (const e of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(e, r.seen, { passive: true, capture: true }); })();

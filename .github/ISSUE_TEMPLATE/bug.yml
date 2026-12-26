@@ -1,0 +1,19 @@
+name: Something does not work
+description: Tell what happened. Do not add passwords, tokens or private items.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes: { label: Steps that show it }
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes: { label: System and version, placeholder: "Windows 11, Ruznoma 0.1.0 (Settings, Updates)" }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: Lines from ruznoma.log, description: "Settings, Open the data folder. The log holds no items of yours, but read it before you paste it.", render: text }

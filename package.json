@@ -1,0 +1,51 @@
+{
+  "name": "ruznoma",
+  "productName": "Ruznoma",
+  "version": "0.1.0",
+  "description": "Offline daily planner: tasks, money, focus timer, prayer times, passwords, news and jobs for your profession. English, Russian, Tajik.",
+  "author": "Ruznoma contributors",
+  "license": "MIT",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node scripts/build.js",
+    "donate": "node scripts/donate.js",
+    "quran": "node scripts/quran.js",
+    "test:hard": "node test/hard/crash.js && node test/hard/big.js && electron test/hard/net.js",
+    "build:web": "node scripts/web.js",
+    "test:pages": "python3 test/pages/run.py",
+    "check": "npm test && npm run test:pages && npm audit --omit=dev",
+    "release": "node scripts/release.js",
+    "release:setup": "node scripts/release.js setup"
+  },
+  "devDependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "buffer": "^6.0.3",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
+    "esbuild": "^0.28.2"
+  },
+  "homepage": "https://github.com/oxbyte0/ruznoma",
+  "desktopName": "ruznoma.desktop",
+  "overrides": {
+    "semver@~7.7.3": "7.8.6",
+    "minimatch@^10.2.5": "11.0.23",
+    "tar": "8.2.1",
+    "@electron/universal": "3.0.6"
+  },
+  "donate": "",
+  "update": {
+    "repo": "",
+    "key": ""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oxbyte0/ruznoma.git"
+  },
+  "bugs": {
+    "url": "https://github.com/oxbyte0/ruznoma/issues"
+  }
+}

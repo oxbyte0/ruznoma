@@ -1,0 +1,12 @@
+/* The sign-in page: the cloth on one side, one question at a time on the other. */
+body{display:grid;grid-template-columns:minmax(0,1fr) minmax(24rem,34rem);min-height:100vh}
+.cloth{background:#16265f url(../img/adras.png) center/52rem}
+.gate{display:flex;flex-direction:column;min-height:100vh;padding:1.75rem 2.75rem 2.5rem;background:var(--tile)}.gate header{display:flex;justify-content:space-between;align-items:center}.gate .logo{padding:0}
+#step{margin:auto 0;padding:2rem 0}#step h1{margin-bottom:.625rem}#step form{display:grid;gap:.875rem;margin-top:1.5rem}#step label>span:not(.pwr){display:block;font-size:.8125rem;color:var(--mut);margin-bottom:.25rem}#step input:not([type=checkbox]){min-height:3rem;font-size:1rem}
+.accs{display:grid;gap:.375rem;margin:1.5rem 0}.accs button{display:flex;align-items:center;gap:.875rem;min-height:3.75rem;padding:0 .875rem;border:.0625rem solid var(--line);border-radius:var(--c);background:none;text-align:left;font-weight:600}.accs .sm{display:block;font-weight:400}@media (hover:hover){.accs button:hover{border-color:var(--acc)}}
+.err{color:var(--bad);font-weight:500;min-height:1.5em}.alt{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-top:1.25rem}.alt button{border:0;background:none;padding:.375rem 0;color:var(--acc);font-weight:500}.alt button:hover{text-decoration:underline;text-underline-offset:.25rem}
+.asg{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin-top:1.5rem;padding-top:1.25rem;border-top:.0625rem solid var(--line)}
+.pwr{display:flex;gap:.5rem}.pwr .btn{min-height:3rem;width:3rem}#code{font-size:1.75rem;letter-spacing:.2em;text-align:center;font-variant-numeric:tabular-nums}
+.rec{margin:1.25rem 0;padding:1rem 1.25rem;border-radius:var(--c);background:var(--up);font:600 1.25rem/1.7 ui-monospace,Consolas,'DejaVu Sans Mono',monospace;overflow-wrap:anywhere;user-select:all}
+.meter{display:flex;align-items:center;gap:.75rem}.meter i{flex:1;height:.3125rem;border-radius:1rem;background:linear-gradient(90deg,var(--mc,var(--bad)) var(--mw,8%),var(--line) 0)}.meter span{color:var(--mut);min-width:7rem;font-size:.8125rem}.meter[data-s="1"]{--mw:28%}.meter[data-s="2"]{--mw:52%;--mc:var(--now)}.meter[data-s="3"]{--mw:78%;--mc:var(--pos)}.meter[data-s="4"]{--mw:100%;--mc:var(--pos)}
+@media (max-width:52rem){body{grid-template-columns:minmax(0,1fr)}.cloth{display:none}.gate{padding:1.25rem 1.25rem 2rem}}
