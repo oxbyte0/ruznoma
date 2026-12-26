@@ -1,0 +1,58 @@
+/* The map: country borders from Natural Earth (public domain) drawn on a canvas, with the cities of cities.js.
+   Outside map pictures cannot be loaded here, so streets open in a real map service. */
+const MAP = (() => {
+  const R = Math.PI / 180, KAABA = [21.4225, 39.8262];
+  const px = (lon) => (lon + 180) / 360, py = (lat) => { const a = Math.max(-84, Math.min(84, lat)) * R; return 0.5 - Math.log(Math.tan(Math.PI / 4 + a / 2)) / (2 * Math.PI); };   // Mercator, the world is a 1 by 1 square
+  let world = null, asked = null, cv = null, ro = null, cam = { x: 0.5, y: 0.4, k: 1 }, hits = [], sizeW = 0, sizeH = 0;
+  const load = () => (asked ||= fetch('data/world.json').then((r) => { if (!r.ok) throw 0; return r.json(); }).then((t) => {
+    const [sx, sy] = t.transform.scale, [ox, oy] = t.transform.translate, arcs = t.arcs.map((a) => { let x = 0, y = 0; return a.map(([p, q]) => { x += p; y += q; return [px(x * sx + ox), py(y * sy + oy)]; }); });
+    const land = new Path2D(), names = [];
+    for (const g of t.objects.countries.geometries) { const polys = g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []; let best = 0, mid = null; for (const poly of polys) for (const ring of poly) { let first = true, x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const i of ring) { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; for (const [x, y] of a) { first ? land.moveTo(x, y) : land.lineTo(x, y); first = false; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } } land.closePath(); const s = (x1 - x0) * (y1 - y0); if (s > best) { best = s; mid = [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0]; } } if (g.id && mid) names.push([String(g.id).padStart(3, '0'), ...mid]); }
+    names.sort((a, b) => b[3] - a[3]); world = { land, names };
+  }).catch((e) => { asked = null; throw e; }));
+  const distance = (a, b) => { const p = a[0] * R, q = b[0] * R, h = Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin(((b[1] - a[1]) * R) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+  const bearing = (a, b) => { const p = a[0] * R, q = b[0] * R, d = (b[1] - a[1]) * R; return (Math.atan2(Math.sin(d) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d)) / R + 360) % 360; };
+  const at = (id) => { const c = CITY.get(id); return [c.lat, c.lon]; }, A = () => $('tl_ma').value, B = () => $('tl_mb').value;
+  // points along the shortest way over the globe
+  const way = (a, b) => { const v = ([la, lo]) => [Math.cos(la * R) * Math.cos(lo * R), Math.cos(la * R) * Math.sin(lo * R), Math.sin(la * R)], p = v(a), q = v(b), w = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))); if (w < 1e-6) return []; return Array.from({ length: 65 }, (_, i) => { const s = Math.sin((1 - i / 64) * w) / Math.sin(w), t = Math.sin((i / 64) * w) / Math.sin(w), [x, y, z] = p.map((c, k) => c * s + q[k] * t); return [Math.atan2(z, Math.hypot(x, y)) / R, Math.atan2(y, x) / R]; }); };
+  const base = () => Math.max(sizeW, sizeH / 0.75), X_ = (x) => (x - cam.x) * base() * cam.k + sizeW / 2, Y_ = (y) => (y - cam.y) * base() * cam.k + sizeH / 2;
+  const clampCam = () => { cam.k = Math.max(1, Math.min(400, cam.k)); const h = sizeW / 2 / (base() * cam.k); cam.x = Math.max(Math.min(h, 0.5), Math.min(Math.max(1 - h, 0.5), cam.x)); const v = sizeH / 2 / (base() * cam.k); cam.y = Math.max(Math.min(0.03 + v, 0.5), Math.min(Math.max(0.93 - v, 0.5), cam.y)); };
+  let queued = false; const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; paintMap(); }); };
+  const paintMap = () => {
+    if (!cv?.isConnected || !world) return; const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(3, devicePixelRatio || 1); if (!w || !h) return;
+    if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); } sizeW = w; sizeH = h; clampCam();
+    const g = cv.getContext('2d'), s = getComputedStyle(cv), col = (n) => s.getPropertyValue(n).trim(), z = base() * cam.k, fs = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.8125;
+    g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = col('--sea'); g.fillRect(0, 0, w, h);
+    g.setTransform(r * z, 0, 0, r * z, r * (w / 2 - cam.x * z), r * (h / 2 - cam.y * z)); g.fillStyle = col('--land'); g.fill(world.land, 'evenodd'); g.lineWidth = 1 / z; g.strokeStyle = col('--edge'); g.globalAlpha = 0.6; g.stroke(world.land); g.globalAlpha = 1; g.setTransform(r, 0, 0, r, 0, 0);
+    const a = A(), b = B(), taken = [], fits = (x, y, tw) => { const q = [x, y - fs, x + tw, y + 4]; if (q[0] < 2 || q[2] > w - 2 || q[1] < 2 || q[3] > h - 2 || taken.some((t) => t[0] < q[2] && t[2] > q[0] && t[1] < q[3] && t[3] > q[1])) return false; taken.push(q); return true; };
+    if (a !== b) { g.beginPath(); let last = null; for (const [la, lo] of way(at(a), at(b))) { const x = X_(px(lo)), y = Y_(py(la)); last != null && Math.abs(x - last) < z / 2 ? g.lineTo(x, y) : g.moveTo(x, y); last = x; } g.strokeStyle = col('--acc'); g.lineWidth = 3; g.stroke(); }
+    hits = []; g.textBaseline = 'alphabetic'; const ids = [a, b, city().id, ...Object.keys(CITY.all)];
+    const dots = [];
+    for (const id of new Set(ids)) { const c = CITY.get(id), x = X_(px(c.lon)), y = Y_(py(c.lat)); if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue; const main = id === a || id === b, near = hits.some((q) => Math.hypot(q.x - x, q.y - y) < 10); if (near && !main) continue; hits.push({ id, x, y }); g.beginPath(); g.arc(x, y, main ? 6 : 3.5, 0, 7); g.fillStyle = main ? col('--acc') : col('--ink'); g.fill(); if (main) { g.lineWidth = 2.5; g.strokeStyle = col('--tile'); g.stroke(); } dots.push([id, x, y, main]); taken.push([x - 5, y - 5, x + 5, y + 5]); }
+    for (const [id, x, y, main] of dots) { g.font = (main ? '600 ' : '500 ') + fs * (main ? 1.1 : 1) + 'px Onest, sans-serif'; const t = CITY.name(id), tw = g.measureText(t).width; const p = [[x + 9, y + fs * 0.35], [x - 9 - tw, y + fs * 0.35], [x - tw / 2, y - 10], [x - tw / 2, y + fs + 9]].find(([u, v]) => fits(u, v, tw)); if (p) { g.lineWidth = 3.5; g.strokeStyle = col('--land'); g.strokeText(t, ...p); g.fillStyle = col('--ink'); g.fillText(t, ...p); } }
+    let dnm = null; try { dnm = new Intl.DisplayNames([LANGS[LI][0], 'ru', 'en'], { type: 'region' }); } catch { return; }
+    g.font = '400 ' + fs + 'px Onest, sans-serif'; g.fillStyle = col('--mut'); for (const [id, x, y, wide] of world.names) { if (wide * z < 70) break; let t = ''; try { t = dnm.of(id) || ''; } catch { t = ''; } if (!t || /^\d+$/.test(t)) continue; const tw = g.measureText(t).width; if (tw > wide * z * 0.9) continue; const u = X_(x) - tw / 2, v = Y_(y); if (fits(u, v, tw)) g.fillText(t, u, v); }
+  };
+  // both cities in view
+  const frame = () => { sizeW = cv.clientWidth || 600; sizeH = cv.clientHeight || 400; const p = way(at(A()), at(B())).concat([at(A())]).map(([la, lo]) => [px(lo), py(la)]), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); cam = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(sizeW / (Math.max(x1 - x0, 0.012) * 1.5), sizeH / (Math.max(y1 - y0, 0.008) * 1.7)) / base() }; };
+  const zoom = (f, x = sizeW / 2, y = sizeH / 2) => { const z0 = base() * cam.k, wx = cam.x + (x - sizeW / 2) / z0, wy = cam.y + (y - sizeH / 2) / z0; cam.k *= f; clampCam(); const z1 = base() * cam.k; cam.x = wx - (x - sizeW / 2) / z1; cam.y = wy - (y - sizeH / 2) / z1; redraw(); };
+  const html = (a, b) => { const o = CITY.sorted(), s = (n, v) => `<select id="tl_${n}">${opt(o, CITY.get(v).id)}</select>`, z = (t, l, i) => `<button type="button" class="btn ico" data-tool="${t}" aria-label="${L(l)}" title="${L(l)}">${icon(i)}</button>`; return `<div class="g3 cities"><label><span>${L('mFrom')}</span>${s('ma', a)}</label><button type="button" class="btn ico" data-tool="swapMap" aria-label="${L('swap')}">${icon('swap')}</button><label><span>${L('mTo')}</span>${s('mb', b)}</label></div><div class="facts" id="tl_facts"></div><div class="mapw"><canvas id="tl_cv" role="img" aria-label="${L('tMap')}"></canvas><p id="tl_mm" class="mapm">${L('loading')}</p><div class="mz">${z('zoomIn', 'zoomIn', 'plus')}${z('zoomOut', 'zoomOut', 'minus')}${z('mapAll', 'mAll', 'world')}</div></div><p class="mut sm">${L('mHint')}</p><label class="gap"><span>${L('mFind')}</span><input id="tl_mq" maxlength="200" autocomplete="off"></label><div class="row wrap gap" id="tl_ml"></div>`; };
+  const update = () => {
+    const a = A(), b = B(), pa = at(a), pb = at(b), diff = (CITY.offset(CITY.get(b).zone) - CITY.offset(CITY.get(a).zone)) / MIN, fact = (l, v) => `<div><span class="mut">${esc(l)}</span><b class="num">${esc(v)}</b></div>`;
+    $('tl_facts').innerHTML = fact(L('mDist'), L('mKm', { n: TOOLS.show(Math.round(distance(pa, pb))) })) + fact(L('mTime'), diff ? L(diff > 0 ? 'ahead' : 'behind', { t: dur(Math.abs(diff)) }) : L('mSame')) + (prayOn() ? fact(L('mQibla', { c: CITY.name(a) }), Math.round(bearing(pa, KAABA)) + '°') : '');
+    const q = encodeURIComponent($('tl_mq').value.trim() || CITY.get(b).id), ln = (u, t) => `<a class="btn s" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+    $('tl_ml').innerHTML = `<span class="mut">${L('mFindGo')}</span>` + ln('https://www.google.com/maps/search/?api=1&query=' + q, 'Google') + ln('https://yandex.com/maps/?text=' + q, 'Yandex') + ln('https://www.openstreetmap.org/search?query=' + q, 'OpenStreetMap') + ln(`https://www.google.com/maps/dir/?api=1&origin=${pa.join(',')}&destination=${pb.join(',')}`, L('mRoute'));
+    if (cv && cv.dataset.ab !== a + '|' + b) { const first = !cv.dataset.ab; cv.dataset.ab = a + '|' + b; if (first || !cv.dataset.tap) frame(); delete cv.dataset.tap; } redraw();
+  };
+  const start = () => {
+    cv = $('tl_cv'); load().then(() => { if ($('tl_mm')) $('tl_mm').hidden = true; redraw(); }).catch(() => { if ($('tl_mm')) $('tl_mm').textContent = L('mFail'); });
+    ro = new ResizeObserver(redraw); ro.observe(cv); const P = new Map(); let gone = 0, gap = 0;
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.offsetX, e.offsetY]); gone = P.size > 1 ? 99 : 0; gap = 0; });
+    cv.addEventListener('pointermove', (e) => { const o = P.get(e.pointerId); if (!o) return; const n = [e.offsetX, e.offsetY]; P.set(e.pointerId, n); if (P.size === 1) { gone += Math.hypot(n[0] - o[0], n[1] - o[1]); const z = base() * cam.k; cam.x -= (n[0] - o[0]) / z; cam.y -= (n[1] - o[1]) / z; redraw(); } else { const [p, q] = [...P.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (gap) zoom(d / gap, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); gap = d; } });
+    const up = (e) => { if (e.type === 'pointerup' && gone < 6 && P.has(e.pointerId)) { const c = hits.map((h) => ({ ...h, d: Math.hypot(h.x - e.offsetX, h.y - e.offsetY) })).sort((x, y) => x.d - y.d)[0]; if (c && c.d < 24) { $('tl_mb').value = c.id; cv.dataset.tap = 1; $('tl_mb').dispatchEvent(new Event('input', { bubbles: true })); } } P.delete(e.pointerId); gap = 0; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.offsetX, e.offsetY); }, { passive: false });
+  };
+  const stop = () => { ro?.disconnect(); ro = null; cv = null; };
+  return { html, start, stop, update, zoom, world: () => { cam = { x: 0.5, y: 0.42, k: 1 }; redraw(); }, distance, bearing };
+})();

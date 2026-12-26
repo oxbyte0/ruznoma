@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/oxbyte0/ruznoma/security/advisories/new
+    about: Please report it in private, never as an open issue.
+  - name: How do I…
+    url: https://github.com/oxbyte0/ruznoma/blob/main/docs/GUIDE.md
+    about: The guide in English, Russian and Tajik.

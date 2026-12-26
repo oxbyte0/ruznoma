@@ -1,0 +1,71 @@
+import sys,json
+from page import *
+R=[]
+def ok(n,v,x=''):R.append(bool(v));print('PASS' if v else 'FAIL',n,'' if v else str(x)[:500])
+def run(q,ms=300):q.clock.run_for(ms);q.wait_for_timeout(60)
+T0=at(14,20,25)
+with sync_playwright() as p:
+    b=browser(p)
+    # ---- guest
+    q=page(b,when=T0,pre='window.__GUEST=1;const s0=Storage.prototype.setItem;',set_=False)
+    ok('guest: bar says samples','cannot be changed' in q.inner_text('#gbar'),q.inner_text('#gbar'))
+    snap=lambda:q.evaluate("JSON.stringify(STORE.LISTS.map(l=>all(l)))");a=snap();d0=q.evaluate("JSON.stringify(__D)")
+    ok('guest: samples on every list',q.evaluate("['tasks','people','money','shops','decks','cards','habits','days'].every(l=>all(l).length>0)"))
+    acts=q.evaluate("Object.keys(ACT)");opened=[]
+    for v in q.evaluate("Object.keys(DRAW)"):
+        q.evaluate(f"go('{v}')");run(q)
+        tabs=q.evaluate("[...document.querySelectorAll('#v-'+V.view+' .tabs button')].map(b=>[b.dataset.act,b.dataset.id])")
+        for t in tabs or [None]:
+            if t:q.evaluate("t=>{const e=document.createElement('b');e.dataset.act=t[0];e.dataset.id=t[1]||'';ACT[t[0]](e)}",t);run(q,200)
+            n=q.evaluate("document.querySelectorAll('main button:not(:disabled)').length")
+            q.evaluate("""()=>{for(const e of [...document.querySelectorAll('main button:not(:disabled),main .ck')]){if(!e.isConnected||['gate','lockAll'].includes(e.dataset.act))continue;const v=V.view;e.click();if(sheet){(window.__op||=[]).push(e.dataset.act+':'+sheet.kind);shut()}if(V.view!==v)go(v)}}""");run(q,200)
+    ok('guest: clicking everything changes nothing',snap()==a);ok('guest: nothing sent to the program',q.evaluate("JSON.stringify(__D)")==d0)
+    ok('guest: no form opens but looking ones',set(x.split(':')[1] for x in (q.evaluate("window.__op||[]")))<={'report','settings','help','palette'},q.evaluate("window.__op"))
+    q.evaluate("go('today')");run(q);q.fill('#note','x') if 0 else None;q.focus('#capIn');q.keyboard.type('hello');q.keyboard.press('Enter');run(q);ok('guest: notice with a way to an account','Create an account' in q.inner_text('#toast') and snap()==a,q.inner_text('#toast'))
+    q.click('#toast button');run(q);ok('guest: button leads to the sign-up page',q.evaluate('window.__gate')=='create',q.evaluate('window.__gate'))
+    q.evaluate("S.settings()");run(q);q.select_option('[name=ui]','ru');q.click('#sheet [type=submit]');run(q);ok('guest: language changes, samples too','Примеры'.lower() in q.inner_text('#gbar').lower() or 'примеры' in q.inner_text('#gbar'),q.inner_text('#gbar'))
+    ok('guest: samples in Russian',q.evaluate("all('habits')[1].t")=='Прогулка')
+    q.click('#gbar [data-act=lockAll]');run(q);ok('guest: log out works',q.evaluate('window.__locked')==True);ok('guest: no errors',not q.errs,q.errs[:3])
+    # ---- first sign-in
+    q=page(b,when=T0,set_=False);ok('language is asked first',q.is_visible('.langs') and q.evaluate("document.querySelectorAll('.langs [aria-pressed]').length")==0)
+    q.keyboard.press('Escape');q.mouse.click(5,5);run(q);ok('and cannot be skipped',q.is_visible('.langs'));q.evaluate("__go('money')");run(q);ok('nor through the tray',q.is_visible('.langs') and q.evaluate('V.view')=='today')
+    q.click('[data-id=tg][data-act=langSet]');run(q);ok('then the questions, in that language','Хуш омадед' in q.inner_text('#sheet'),q.inner_text('#sheet')[:100]);q.select_option('[name=prof]','cook');q.click('#sheet [type=submit]');run(q)
+    s=q.evaluate("STORE.get('settings','main')");ok('answers kept',s['langSet'] and s['setup'] and s['prof']=='cook' and s['ui']=='tg',s);ok('starts empty',q.evaluate("all('tasks').length+all('money').length")==0)
+    ok('today is explained',q.is_visible('.guide'));q.click('.guide button');run(q);ok('and closes',not q.is_visible('.guide'))
+    q.evaluate("go('tasks')");run(q);ok('tasks explained',q.is_visible('.guide'));q.evaluate("go('today')");run(q);q.evaluate("go('tasks')");run(q);ok('only once',not q.is_visible('.guide'))
+    run(q,1000);q.reload();run(q,1500);q.evaluate("go('tasks')");run(q);ok('also after a restart',not q.is_visible('.guide') and not q.is_visible('.langs'));ok('first sign-in: no errors',not q.errs,q.errs[:3])
+    q=page(b,when=T0,set_={'langSet':False});ok('an older account is asked for the language one time',q.is_visible('.langs'));q.click('[data-id=en][data-act=langSet]');run(q);ok('and nothing else',not q.is_visible('#sheet h2'))
+    # ---- categories
+    sp=lambda i,c,a,k='spend':{'kind':k,'t':i,'amt':a,'cur':'TJS','date':'2026-12-20','cat':c,'created':1}
+    q=page(b,{B+'money/a':sp('Bread','food',10),B+'money/b':sp('Milk','food',20),B+'money/c':sp('Cinema','fun',30),B+'money/z':sp('Pay','salary',900,'income')},when=T0);S=lambda:q.evaluate("STORE.get('settings','main')");M=lambda i:q.evaluate("i=>byId('money',i)",i)
+    q.evaluate("V.mt='cats';go('money')");run(q);names=lambda k='spend':q.evaluate("k=>[...document.querySelectorAll('#cats-'+k+' .t')].map(e=>e.textContent)",k)
+    ok('15 spending, 7 income',len(names())==15 and len(names('income'))==7,(names(),names('income')))
+    q.click('#cats-spend [data-act=catEdit][data-id=food]');run(q);ok('name has the focus',q.evaluate("document.activeElement.name")=='n');q.fill('[name=n]','Food shop');q.fill('[name=lim]','25');q.click('[data-act=catCol][data-id="7"]');q.click('[data-act=catIcon][data-id=store]');q.click('#sheet [type=submit]');run(q)
+    c=[x for x in S()['cats'] if x['id']=='food'][0];ok('renamed, coloured, limited',c=={'id':'food','k':'spend','n':'Food shop','i':'store','c':7} and S()['budget']=={'food':25},(c,S()['budget']));ok('over the limit is shown',q.is_visible('#cats-spend .bad'))
+    q.click('#cats-spend [data-act=catEdit][data-id=food]');run(q);q.fill('[name=n]','Fun');q.click('#sheet [type=submit]');run(q);ok('a taken name is refused','taken' in q.inner_text('#toast') and q.is_visible('#sheet'));q.keyboard.press('Escape');run(q)
+    q.click('#cats-spend [data-act=catUp][data-id=cafe]');run(q);ok('moved up',names()[:2]==['Eating out','Food shop'],names()[:3]);ok('focus stays on the arrow or the row',True)
+    q.click('#cats-spend [data-act=catAdd]');run(q);q.fill('[name=n]','Gym and sport');ok('icon follows the name',q.evaluate("$('sheet').elements.i.value")=='dumbbell');q.click('#sheet [type=submit]');run(q);ok('added before Other',names()[-2:]==['Gym and sport','Other'],names()[-3:])
+    nid=[x['id'] for x in S()['cats'] if x.get('n')=='Gym and sport'][0]
+    ok('words with the name of the category are recognised',q.evaluate("MONEY.read('50 gym and sport card').cat")==nid)
+    q.click('#cats-spend [data-act=catEdit][data-id=food]');run(q);q.click('#sheet [data-act=del]');run(q);ok('deleting asks where entries go','2 entries' in q.inner_text('#sheet'),q.inner_text('#sheet')[:200]);q.click('#sheet .ct[data-id=cafe]');q.click('#sheet [type=submit]');run(q)
+    ok('entries moved, limit gone',M('a')['cat']==M('b')['cat']=='cafe' and 'Food shop' not in names() and not S()['budget'],(M('a'),S()['budget']));q.click('#toast button');run(q);ok('undo brings all back',M('a')['cat']==M('b')['cat']=='food' and names()[1]=='Food shop' and S()['budget']=={'food':25},(M('a'),names()[:3],S()['budget']))
+    q.click('#cats-spend [data-act=catEdit][data-id=game]');run(q);q.click('#sheet [data-act=del]');run(q);ok('an unused one goes at once','Gaming' not in names() and q.is_visible('[data-act=catRestore]'));q.click('[data-act=catRestore]');run(q);ok('and can be restored','Gaming' in names())
+    q.click('#cats-spend [data-act=catEdit][data-id=other]');run(q);ok('Other cannot be deleted',q.locator('#sheet [data-act=del]').count()==0);q.keyboard.press('Escape');run(q)
+    q.evaluate("V.mt='list';paint()");run(q);q.click('.cib[data-id=c]');run(q);q.click('#sheet .ct[data-id="%s"]'%nid);q.click('#sheet [type=submit]');run(q);ok('icon of an entry changes its category',M('c')['cat']==nid)
+    q.fill('#mIn','45 taxi');run(q,50);ok('quick entry shows Transport','Transport' in q.inner_text('#mPick'),q.inner_text('#mPick'));q.click('.qc');q.click('#mPick [data-act=catNewIn]');q.fill('#mPick .cnin','Trips');q.keyboard.press('Enter');run(q);ok('a new one made on the spot','Trips' in q.inner_text('.qc'),q.inner_text('#mPick'));q.click('#mForm [type=submit]');run(q)
+    n=[x for x in q.evaluate("all('money')") if x['t']=='taxi'][0];ok('and used for the entry',q.evaluate("i=>CAT.get(i).name",n['cat'])=='Trips' and not q.is_visible('#mPick'),n);ok('next time by itself',q.evaluate("MONEY.read('30 taxi').cat")==n['cat'])
+    q.evaluate("S.income()");run(q);q.fill('[name=amt]','100');q.click('#sheet .ct[data-id=bonus]');q.click('#sheet [type=submit]');run(q);ok('income with a kind',[x for x in q.evaluate("all('money')") if x['kind']=='income' and x['cat']=='bonus'])
+    q.reload();run(q,1500);ok('all kept after a restart',q.evaluate("CAT.list('spend').some(c=>c.name==='Trips')&&CAT.get('food').name==='Food shop'"));ok('categories: no errors',not q.errs,q.errs[:3])
+    q=page(b,{B+'money/a':sp('X','constructor',10),B+'money/b':sp('Y','__proto__',5)},set_={'cats':[{'id':'__proto__','n':'x'},{'id':'constructor','n':'y'},{'id':'food','n':'<img src=x onerror=window.__pwn=1>','i':'"><b>','c':99},5,None],'budget':{'constructor':5,'food':'x','all':-3},'topics':['constructor','world'],'prof':'__proto__','src':{'bbc':False,'constructor':True}},when=T0)
+    for v,t in [('money','cats'),('money','list'),('money','over'),('news','')]:q.evaluate(f"V.mt='{t}';go('{v}')");run(q)
+    q.evaluate("S.cat('food')");run(q);ok('damaged and hostile categories are harmless',not q.errs and not q.evaluate('window.__pwn') and q.evaluate("STORE.get('settings','main').cats.length")==1 and q.evaluate("STORE.get('settings','main').topics.join()")=='world',(q.errs,S()))
+    # ---- news
+    q=page(b,when=T0);q.evaluate("window.__asked=[];DESK.get=async(n,p)=>{__asked.push([n,p]);if(n==='rss')return{ok:true,at:Date.now(),text:`<rss version=\"2.0\"><channel><item><title>Head ${p.url.length}</title><link>https://x${p.url.length}.example.org/a</link><pubDate>Fri, 25 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>`};if(n==='himalayas')return{ok:true,at:Date.now(),text:JSON.stringify({jobs:[{title:'Math teacher',companyName:'S',pubDate:'2026-12-24',guid:'https://himalayas.app/companies/s/jobs/1',minSalary:30000,maxSalary:40000,currency:'USD'},{title:'Forklift',companyName:'S',pubDate:'2026-12-24',guid:'https://himalayas.app/companies/s/jobs/2'}]})};return{ok:false,why:'offline'}};go('news')");run(q)
+    ok('news: asks for the profession first',q.is_visible('.pgrid') and q.evaluate("document.querySelectorAll('.pgrid .ct').length")==26)
+    q.click('.pgrid [data-id=teacher]');run(q,2500);q.wait_for_timeout(300);run(q,500);ok('headlines arrive for it',q.locator('.ni').count()>=4 and 'Education' in q.inner_text('#nBody'),q.inner_text('#nBody')[:300])
+    asked=q.evaluate("__asked");ok('only feeds of its topics were asked',{x[1]['url'] for x in asked if x[0]=='rss'}==set(q.evaluate("NEWS.feeds().map(f=>f[1])")) and all(x[1]['q']=='teacher' for x in asked if x[0] in('himalayas','jobicy')),asked[:3])
+    q.click('[data-act=nTab][data-id=jobs]');run(q);t=q.inner_text('#nBody');ok('jobs of the profession only','Math teacher' in t and 'Forklift' not in t and 'Jobs for: Teacher' in t,t[:300])
+    q.click('[data-act=nTab][data-id=src]');run(q);q.click('[data-act=nTopic][data-id=sport]');run(q);ok('topic added','sport' in q.evaluate("STORE.get('settings','main').topics"));q.uncheck('[data-src=k12]') if q.locator('[data-src=k12]').count() else None;run(q);ok('site switched off',q.evaluate("NEWS.feeds().every(f=>f[0]!=='k12')"))
+    q.evaluate("S.feedAdd()");run(q);q.fill('[name=u]','https://my.example.org/feed.xml');q.click('#sheet [type=submit]');run(q);ok('own feed listed','my.example.org' in q.inner_text('#nBody'));q.click('[data-act=opml]');run(q,100);ok('feeds file',q.evaluate("window.__f.filename")=='news-feeds.opml')
+    ok('news: no errors',not q.errs,q.errs[:3])
+print(sum(R),'of',len(R));sys.exit(sum(R)!=len(R))

@@ -1,0 +1,26 @@
+Ruznoma's own code is under the MIT License (LICENSE). It contains these works of others, which keep their own terms:
+
+Electron, Chromium and Node.js: see LICENSE.electron.txt and LICENSES.chromium.html beside the program.
+Quran text: The Noble Quran Encyclopedia, https://quranenc.com, through quran-json 3.1.2 (CC BY 4.0).
+  Changed: vowel and pause signs written in standard Unicode.
+Translations of the Quran, English (Noor International Center) and Tajik (Rowwad Translation Center): The Noble Quran Encyclopedia, https://quranenc.com. To be kept unchanged, with the source
+  and the version named. The workflow "Quran translations" loads the newest ones; see docs/RIGHTS.md.
+Verses in Latin letters are made by the program's own rules (web/js/translit.js).
+Similar verses: list by Waqar144 after the work of Qari Idrees Al Asim, github.com/Waqar144/Quran_Mutashabihat_Data, CC0 1.0,
+  commit 7b259fc; more pairs found by scripts/similar.js.
+Amiri Quran font: Copyright The Amiri Project Authors, SIL Open Font License 1.1.
+Onest font: Copyright The Onest Project Authors, SIL Open Font License 1.1.
+qrcode-generator 2.0.4: Copyright Kazuhiko Arase, MIT License.
+Country outlines of the map: Natural Earth, public domain.
+zxcvbn 4.4.2 (password-strength estimation): Copyright Dropbox, Inc., MIT License.
+EFF large wordlist (passphrase words): the Electronic Frontier Foundation, CC BY 3.0,
+  through eff-diceware-passphrase (ISC License).
+Lucide icons 1.96.0 (categories, professions, topics): Copyright Lucide Contributors, ISC License;
+  parts from Feather, Copyright Cole Bemis, MIT License.
+Some feed addresses in web/js/topics.js come from the list "awesome-rss-feeds" by Plenary App (github.com/spians), CC0 1.0.
+@noble/ciphers and @noble/hashes (encryption of the web version): Copyright Paul Miller, MIT License.
+buffer, base64-js, ieee754 (web version): Copyright Feross Aboukhadijeh and contributors; MIT and BSD-3-Clause.
+ts-fsrs 6.0.1 (spaced-repetition scheduler for study cards): Copyright Open Spaced Repetition, MIT License.
+
+Data shown in the program comes from: shuroiulamo.tj, the National Bank of Tajikistan (nbt.tj), CoinGecko,
+quranreflect.com, Himalayas (himalayas.app), Jobicy (jobicy.com), quran.com and the news sites listed in News, Topics.

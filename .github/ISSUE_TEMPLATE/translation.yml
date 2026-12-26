@@ -1,0 +1,16 @@
+name: A text is wrong
+description: English, Russian or Tajik. No programming needed.
+labels: [translation]
+body:
+  - type: dropdown
+    id: lang
+    attributes: { label: Language, options: [Тоҷикӣ, Русский, English] }
+    validations: { required: true }
+  - type: textarea
+    id: now
+    attributes: { label: The text now, and where you saw it }
+    validations: { required: true }
+  - type: textarea
+    id: better
+    attributes: { label: How it should read }
+    validations: { required: true }

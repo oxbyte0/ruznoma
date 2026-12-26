@@ -1,0 +1,12 @@
+'use strict';
+/* node test/hard/big.js: years of data in one account: 20 000 tasks, 5000 notes, 2000 logins; and 20 000 changes without a pause. */
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { Session } = require('../../src/session');
+const PW = 'yellow tractor 58 minaret', cost = { N: 1024, r: 8, p: 1 }, home = fs.mkdtempSync(path.join(os.tmpdir(), 'big-')), out = { clip: { read: () => '', write() {} }, idle: () => 0, changed() {}, notify() {}, loader: () => ({ close() {} }), alerts: {} };
+const time = async (n, most, f) => { const t = performance.now(), r = await f(), ms = Math.round(performance.now() - t); console.log(`${ms > most ? 'SLOW' : 'ok  '} ${n}: ${ms} ms (at most ${most})`); if (ms > most) process.exitCode = 1; return r; };
+(async () => {
+  const s = new Session(home, { cost, outside: out }); await s.gate().create({ name: 'S', password: PW }); const id = s.accounts.need().id;
+  const d = {}; for (let i = 0; i < 20000; i++) d['lists/tasks/t' + i] = { t: 'Task number ' + i, status: i % 3 ? 'done' : 'todo', date: '2026-12-25', notes: 'some words '.repeat(i % 9) }; for (let i = 0; i < 5000; i++) d['lists/notes/n' + i] = { t: 'Note ' + i, b: 'A line of a note with [[Note ' + (i + 1) + ']].\n\n'.repeat(1 + (i % 30)), created: 1, upd: i };
+  await time('first write', 4000, () => s.store.fill(d)); for (let i = 0; i < 2000; i++) s.vault.save({ title: 'L' + i, username: 'u', password: 'p' + i }).catch?.(() => {}); await time('passwords', 6000, () => s.vault.disk.flush()); await time('one change', 1500, () => s.set('lists/tasks/t1', { t: 'x' }));
+  await time('20 000 changes', 9000, () => Promise.all(Array.from({ length: 20000 }, (_, i) => s.set('lists/tasks/t' + (i % 50), { t: 'x' + i })))); await time('backup file', 4000, () => require('../../src/backup').pack(s.accounts.folder(id), Date.now(), true)); await s.end(); global.gc?.();
+  const y = new Session(home, { cost, outside: out }); await time('sign-in', 4000, () => y.gate().signIn(id, PW)); if (Object.keys(y.items()).length < 25000 || y.items()['lists/tasks/t49'].t !== 'x19999') throw new Error('lost'); await time('password list', 1000, () => y.passwords().list()); console.log(`memory ${Math.round(process.memoryUsage().rss / 1e6)} MB, file ${Math.round(fs.statSync(path.join(y.place('data'), 'ruznoma.json')).size / 1e5) / 10} MB`); await y.end(); fs.rmSync(home, { recursive: true });
+})().catch((e) => { console.error(e); process.exit(1); });

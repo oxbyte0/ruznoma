@@ -1,0 +1,70 @@
+/* Categories of spending and income. The standard ones are listed here; the person can rename, recolour, limit, move,
+   delete and add any of them. Their version is one list in the settings; entries keep only the id. */
+const CATS0 = [
+  ['food', 'spend', 'kfood', 'basket', 0], ['cafe', 'spend', 'kcafe', 'plate', 1], ['home', 'spend', 'khome', 'house', 2], ['util', 'spend', 'kutil', 'plug', 3], ['car', 'spend', 'kcar', 'bus', 4],
+  ['net', 'spend', 'knet', 'phone', 5], ['health', 'spend', 'khealth', 'heart', 6], ['fam', 'spend', 'kfam', 'users', 7], ['wear', 'spend', 'kwear', 'shirt', 8], ['study', 'spend', 'kstudy', 'cap', 9],
+  ['game', 'spend', 'kgame', 'game', 7], ['fun', 'spend', 'kfun', 'film', 1], ['give', 'spend', 'kgive', 'gift', 6], ['loan', 'spend', 'kloan', 'bank', 2], ['other', 'spend', 'kother', 'other', 10],
+  ['salary', 'income', 'iSalary', 'case', 0], ['freelance', 'income', 'iFreelance', 'laptop', 5], ['bonus', 'income', 'iBonus', 'star', 1], ['sale', 'income', 'iSale', 'store', 4], ['rent', 'income', 'iRent', 'key', 2], ['gift', 'income', 'iGift', 'gift', 6], ['iother', 'income', 'iOther', 'other', 10],
+].map(([id, k, l, i, c]) => ({ id, k, l, i, c }));
+const CAT = (() => {
+  const COLOURS = 11, BASE = Object.fromEntries(CATS0.map((x) => [x.id, x])), LAST = { spend: 'other', income: 'iother' };
+  const ICONS = ['basket', 'plate', 'cup', 'house', 'plug', 'bus', 'car', 'fuel', 'plane', 'phone', 'wifi', 'laptop', 'heart', 'pill', 'dumbbell', 'baby', 'users', 'paw', 'shirt', 'scissors', 'cap', 'book', 'pen', 'game', 'film', 'music', 'camera', 'gift', 'moon', 'bank', 'receipt', 'percent', 'shield', 'repeat', 'coins', 'cash', 'piggy', 'case', 'store', 'handshake', 'key', 'wrench', 'hammer', 'tree', 'star', 'tag', 'other'];
+  // what a saved or restored file may hold; anything else in it is dropped
+  const okId = (x) => typeof x === 'string' && (Object.hasOwn(BASE, x) || /^u[a-z0-9]{8,39}$/.test(x));
+  const shape = (l) => { const seen = new Set(), out = []; for (const x of Array.isArray(l) ? l.slice(0, 120) : []) { if (!x || !okId(x.id) || seen.has(x.id)) continue; const b = Object.hasOwn(BASE, x.id) ? BASE[x.id] : null, k = b ? b.k : x.k === 'income' ? 'income' : 'spend', n = typeof x.n === 'string' ? x.n.trim().slice(0, 40) : ''; if (!b && !n) continue; seen.add(x.id); out.push({ id: x.id, k, ...(n ? { n } : {}), i: ICONS.includes(x.i) ? x.i : b?.i || 'tag', c: Number.isInteger(x.c) && x.c >= 0 && x.c < COLOURS ? x.c : b?.c ?? 0, ...(x.off === true && !Object.values(LAST).includes(x.id) ? { off: true } : {}) }); } return out; };
+  const all_ = () => { const own_ = cfg().cats || [], have = new Set(own_.map((x) => x.id)); return [...own_, ...CATS0.filter((x) => !have.has(x.id)).map(({ id, k, i, c }) => ({ id, k, i, c }))]; };
+  const name = (x) => x.n || L(BASE[x.id]?.l || 'kother');
+  const list = (k) => { const l = all_().filter((x) => x.k === k && !x.off), z = l.findIndex((x) => x.id === LAST[k]); if (z >= 0) l.push(...l.splice(z, 1)); return l.map((x) => ({ ...x, name: name(x) })); };
+  const get = (id, k = 'spend') => { const l = all_(), x = l.find((y) => y.id === id && y.k === k && !y.off) || l.find((y) => y.id === LAST[k]); return { ...x, name: name(x) }; };
+  const badge = (x, cls = '') => `<span class="ci c${x.c} ${cls}" aria-hidden="true">${glyph(x.i)}</span>`;
+  const used = (id, k) => all('money').filter((m) => m.cat === id && (k === 'income' ? m.kind === 'income' : ['spend', 'bill'].includes(m.kind)));
+  const keep = (l, more = {}) => setCfg({ cats: l, ...more });
+  // a name typed by the person, compared with the names there are
+  const same = (n, k, but) => list(k).find((x) => x.id !== but && x.name.toLowerCase() === n.trim().toLowerCase());
+  // an icon and a colour for a new category: by its words, else what is used least
+  const HINT = [[/pet|cat\b|dog|собак|кош|корм|питом|саг|гурба/i, 'paw'], [/sport|gym|fitness|спорт|зал|варзиш/i, 'dumbbell'], [/travel|trip|holiday|путеш|отпуск|сафар/i, 'plane'], [/kid|child|baby|дет|реб|кӯдак|фарзанд/i, 'baby'], [/fuel|petrol|бенз|топлив/i, 'fuel'], [/beauty|hair|салон|красот|парикмах|сартарош/i, 'scissors'], [/repair|ремонт|таъмир/i, 'wrench'], [/subscri|подпис|обуна/i, 'repeat'], [/tax|налог|андоз/i, 'percent'], [/insur|страхов|суғурта/i, 'shield'], [/book|книг|китоб/i, 'book'], [/music|музык|мусиқ/i, 'music'], [/sav|invest|накоп|инвест|пасандоз/i, 'piggy'], [/zakat|sadaq|закят|садак|закот|садақа|mosque|мечет|масҷид/i, 'moon'], [/work|office|работ|офис|кор\b/i, 'case'], [/coffee|кофе|қаҳва/i, 'cup'], [/pharm|medic|аптек|лекар|дору/i, 'pill'], [/garden|сад\b|дач|боғ/i, 'tree']];
+  const iconFor = (n) => HINT.find(([w]) => w.test(n))?.[1] || 'tag', freeColour = (k) => { const cs = list(k).map((x) => x.c), of = (c) => cs.filter((x) => x === c).length; return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort((a, b) => of(a) - of(b))[0]; };
+  const add_ = (n, k) => { n = n.trim().slice(0, 40); const old = same(n, k); if (old) return old.id; const c = freeColour(k), id = 'u' + uid(); return keep([...all_(), { id, k, n, i: iconFor(n), c }]) ? id : ''; };
+
+  /* ---------- choosing one: the same tiles in every form ---------- */
+  const tiles = (k, v) => list(k).map((x) => `<button type="button" class="ct" data-act="catPick" data-id="${x.id}" aria-pressed="${x.id === v}">${badge(x)}<span>${esc(x.name)}</span></button>`).join('') + `<button type="button" class="ct new" data-act="catNewIn">${`<span class="ci" aria-hidden="true">${icon('plus')}</span>`}<span>${L('catNew')}</span></button>`;
+  const field = (k, v, l = L('category')) => { v = get(v, k).id; return `<div class="w catf" data-k="${k}">${l ? `<span class="lab">${l}</span>` : ''}<input type="hidden" name="cat" value="${v}"><div class="cgrid" role="group" aria-label="${l || L('category')}">${tiles(k, v)}</div><div class="row cnew" hidden><input class="cnin" maxlength="40" autocomplete="off" aria-label="${L('catName')}" placeholder="${L('catNameHint')}"><button type="button" class="btn pri" data-act="catNewOk">${L('add')}</button></div></div>`; };
+  const sync = (f) => { const v = f.querySelector('[name=cat]').value; f.querySelector('.cgrid').innerHTML = tiles(f.dataset.k, v); };
+
+  /* ---------- the page ---------- */
+  const row = (x, i, n, by, bd) => { const v = by[x.id] || 0, max = bd[x.id] || 0, F = (a) => esc(MONEY.fmt(a)); return `<div class="cln"><button class="tb" data-act="catEdit" data-id="${x.id}">${badge(x)}<span class="grow"><span class="t">${esc(x.name)}</span>${max ? `<span class="bg"><i class="${v > max ? 'ov' : ''}" style="width:${Math.min(100, (v / max) * 100).toFixed(1)}%"></i></span>` : ''}</span><span class="num sm ${max && v > max ? 'bad' : 'mut'}">${max ? F(v) + ' ' + esc(L('ofBudget', { b: MONEY.fmt(max) })) : v ? F(v) : ''}</span>${glyph('pencil').replace('class="i"', 'class="i pe"')}</button><span class="mv"><button class="btn s ico quiet" data-act="catUp" data-id="${x.id}" ${i && x.id !== LAST[x.k] ? '' : 'disabled'} aria-label="${esc(L('moveUp', { x: x.name }))}">${glyph('up')}</button><button class="btn s ico quiet" data-act="catDown" data-id="${x.id}" ${i < n - 2 && x.id !== LAST[x.k] ? '' : 'disabled'} aria-label="${esc(L('moveDown', { x: x.name }))}">${glyph('down')}</button></span></div>`; };
+  const page = (k, by, bd) => { const l = list(k), gone = all_().filter((x) => x.k === k && x.off); return `<div class="tile" id="cats-${k}"><div class="sh"><h2 class="grow">${L(k === 'income' ? 'catsIn' : 'catsOut')}</h2><button class="btn s pri" data-act="catAdd" data-id="${k}">${L('catNew')}</button></div>${l.map((x, i) => row(x, i, l.length, by, bd)).join('')}${gone.length ? `<button class="btn s gap" data-act="catRestore" data-id="${k}">${L('catRestore', { n: gone.length })}</button>` : ''}</div>`; };
+
+  /* ---------- the form ---------- */
+  const swatches = (v) => Array.from({ length: COLOURS }, (_, i) => `<button type="button" class="sw c${i}" data-act="catCol" data-id="${i}" aria-pressed="${i === v}" aria-label="${L('colourN', { n: i + 1 })}"></button>`).join(''), icons = (v) => ICONS.map((n) => `<button type="button" class="ig" data-act="catIcon" data-id="${n}" aria-pressed="${n === v}" aria-label="${n}">${glyph(n)}</button>`).join('');
+  const seen_ = () => { const e = $('sheet').elements, b = $('cPrev'); if (b) b.innerHTML = badge({ i: e.i.value, c: +e.c.value }, 'big') + `<b>${esc(e.n.value.trim() || L('catNew'))}</b>`; };
+  S.cat = (id, k = 'spend') => {
+    const x = id ? all_().find((y) => y.id === id) : { k, i: 'tag', c: freeColour(k) }; if (!x) return; const bd = cfg().budget?.[id];
+    show('cat', id || '', head(L(id ? 'catEdit' : 'catNew')) + `<div class="cprev" id="cPrev"></div><input type="hidden" name="k" value="${x.k}"><input type="hidden" name="i" value="${x.i}"><input type="hidden" name="c" value="${x.c}"><div class="g">${fld(L('name'), inp('n', id ? name(x) : '', `required maxlength="40" placeholder="${L('catNameHint')}"`), x.k === 'income')}${x.k === 'spend' ? fld(L('catLimit', { c: MONEY.cur() }), inp('lim', bd || '', `inputmode="decimal" placeholder="${L('noLimit')}"`)) : ''}<div class="w"><span class="lab">${L('colour')}</span><div class="sws" id="cSw">${swatches(x.c)}</div></div><div class="w"><span class="lab">${L('iconW')}</span><div class="igs" id="cIg">${icons(x.i)}</div></div></div>` + foot(id && id !== LAST[x.k])); seen_();
+  };
+  SAVE.cat = (v, id) => {
+    const l = all_(), n = v.n.slice(0, 40), b = BASE[id], x = { id: id || 'u' + uid(), k: v.k, i: v.i, c: +v.c, ...(b && n === L(b.l) ? {} : { n }) }, budget = { ...(cfg().budget || {}) }, lim = MONEY.num(v.lim); if (lim) budget[x.id] = lim; else delete budget[x.id];
+    keep(id ? l.map((y) => (y.id === id ? x : y)) : [...l, x], { budget: Object.keys(budget).length ? budget : null }); say(L(id ? 'catSaved' : 'catAdded', { x: n }));
+  };
+  // deleting: its entries go to another category first
+  S.catDel = (id) => { const x = all_().find((y) => y.id === id); if (!x) return; const n = used(id, x.k).length; show('catDel', id, head(esc(L('catDelT', { x: name(x) })), L('catDelX', { n: N('entry', n) })) + `<div class="g"><div class="w catf only" data-k="${x.k}"><input type="hidden" name="cat" value="${LAST[x.k]}"><div class="cgrid">${list(x.k).filter((y) => y.id !== id).map((y) => `<button type="button" class="ct" data-act="catPick" data-id="${y.id}" aria-pressed="${y.id === LAST[x.k]}">${badge(y)}<span>${esc(y.name)}</span></button>`).join('')}</div></div></div><div class="ft"><span class="grow"></span>${btn('cancel', L('cancel'))}<button class="btn bad" type="submit">${L('del')}</button></div>`); };
+  const remove = (id, to) => { const l0 = cfg().cats, b0 = cfg().budget, x = all_().find((y) => y.id === id); if (!x) return; const moved_ = used(id, x.k), nm = name(x); moved_.forEach((m) => save('money', { ...m, cat: to || LAST[x.k] })); const b = { ...(b0 || {}) }; delete b[id]; keep(BASE[id] ? all_().map((y) => (y.id === id ? { ...y, off: true } : y)) : all_().filter((y) => y.id !== id), { budget: Object.keys(b).length ? b : null }); say(L('deleted', { x: nm }), L('undo'), () => { keep(l0, { budget: b0 }); moved_.forEach((m) => save('money', m)); }); };
+  SAVE.catDel = (v, id) => remove(id, v.cat);
+  S.catFor = (id) => { const x = byId('money', id); if (x) show('catFor', id, head(L('category'), esc((x.t ? x.t + ', ' : '') + MONEY.exact(x.amt, x.cur))) + `<div class="g">${field(x.kind === 'income' ? 'income' : 'spend', x.cat)}</div>` + foot()); };
+  SAVE.catFor = (v, id) => { const x = byId('money', id); if (x && x.cat !== v.cat) { save('money', { ...x, cat: v.cat }); say(L('catNow', { x: get(v.cat, x.kind === 'income' ? 'income' : 'spend').name }), L('undo'), () => save('money', x)); } };
+
+  const swap = (id, by) => { const l = all_(), x = l.find((y) => y.id === id), vis = list(x?.k).map((y) => y.id), o = vis[vis.indexOf(id) + by]; if (!x || !o || o === LAST[x.k]) return; const a = l.findIndex((y) => y.id === id), b = l.findIndex((y) => y.id === o); [l[a], l[b]] = [l[b], l[a]]; keep(l); };
+  const pickIn = (e, n, box_, html) => { $('sheet').elements[n].value = e.dataset.id; const at = $(box_); at.innerHTML = html(n === 'c' ? +e.dataset.id : e.dataset.id); at.querySelector('[aria-pressed=true]')?.focus(); seen_(); };
+  const act = {
+    catAdd: (e) => S.cat('', e.dataset.id), catEdit: (e) => S.cat(e.dataset.id), catUp: (e) => swap(e.dataset.id, -1), catDown: (e) => swap(e.dataset.id, 1), catFor: (e) => S.catFor(e.dataset.id),
+    catCol: (e) => pickIn(e, 'c', 'cSw', swatches), catIcon: (e) => { sheet.picked = true; pickIn(e, 'i', 'cIg', icons); },
+    catRestore: (e) => { const k = e.dataset.id; keep(all_().map((x) => { if (x.k !== k || !x.off) return x; const { off: _off, ...y } = x; return y; })); },
+    catPick: (e) => { const f = e.closest('.catf'); f.querySelector('[name=cat]').value = e.dataset.id; f.querySelectorAll('.ct').forEach((b) => b.setAttribute('aria-pressed', b === e)); },
+    catNewIn: (e) => { const r = e.closest('.catf').querySelector('.cnew'); r.hidden = false; r.querySelector('input').focus(); },
+    catNewOk: (e) => { const f = e.closest('.catf'), i = f.querySelector('.cnin'), n = i.value.trim(); if (!n) { i.focus(); return ''; } const id = add_(n, f.dataset.k); if (!id) return ''; f.querySelector('[name=cat]').value = id; i.value = ''; f.querySelector('.cnew').hidden = true; sync(f); f.querySelector('[aria-pressed=true]')?.focus(); return id; },
+  };
+  document.addEventListener('keydown', (e) => { if (e.target.classList?.contains('cnin') && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.target.nextElementSibling.click(); } }, true);
+  // while a new category is being named, the icon follows the name until the person picks one
+  document.addEventListener('input', (e) => { if (e.target.name !== 'n' || sheet?.kind !== 'cat') return; const f = $('sheet').elements; if (!sheet.id && !sheet.picked) { f.i.value = iconFor(f.n.value); $('cIg').innerHTML = icons(f.i.value); } seen_(); });
+  return { shape, list, get, badge, field, sync, page, act, used, remove, same, add: add_, LAST, okId };
+})();

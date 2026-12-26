@@ -1,0 +1,69 @@
+/* The person's items in memory, and every change sent to the program, which writes it to the disk.
+   Nothing is written before the saved items have been read. */
+const STORE = (() => {
+  const LISTS = ['tasks', 'people', 'days', 'habits', 'money', 'shops', 'decks', 'cards', 'hifz', 'alerts', 'notes', 'nhist', 'settings'];
+  const data = Object.fromEntries(LISTS.map((k) => [k, new Map()])), chain = {}, busy = {}, failed = new Set();
+  let donate = '', version = '', ready = false, guest = false, policy = null, account = null, onChange = () => {}, onError = () => {}, prayer = {};
+  // lists as the page reads them, made once and kept until something in that list changes
+  const made = {}, stale = (l) => { made[l] = null; }, listOf = (l) => (made[l] ||= [...data[l]].map(([id, v]) => Object.freeze({ id, ...v })));
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+
+  // Saved or restored items can be old or damaged. Every field gets a usable value, so one bad item cannot stop the page.
+  const str = (x) => (typeof x === 'string' ? x : ''), num = (x) => (Number.isFinite(x) ? x : null), arr = (x) => (Array.isArray(x) ? x : []), date = (x) => (/^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(Date.parse(x)) ? x : null);
+  const sum = (x) => (Number.isFinite(x) && x > 0 && x < 1e12 ? x : 0), coin = (x) => (Object.hasOwn(RATES.tjs, x) ? x : 'TJS'), int = (x, a, b, d) => (Number.isInteger(x) && x >= a && x <= b ? x : d);
+  const SHAPE = {
+    tasks: (x) => ({ ...x, t: str(x.t) || '…', status: ['todo', 'doing', 'waiting', 'done'].includes(x.status) ? x.status : 'todo', date: date(x.date), time: num(x.time), rel: x.rel && [0, 1, 2, 3, 4].includes(x.rel.p) && ['before', 'after'].includes(x.rel.side) ? { p: x.rel.p, side: x.rel.side } : null, est: num(x.est), due: date(x.due), remind: [0, 10, 30, 60, 120, 1440].includes(x.remind) ? x.remind : null, pri: [1, 2, 3].includes(x.pri) ? x.pri : 0, proj: str(x.proj), person: str(x.person), after: /^[\w-]{1,64}$/.test(x.after) ? x.after : '', rep: ['day', 'weekday', 'week', 'month'].includes(x.rep) ? x.rep : '', notes: str(x.notes), subs: arr(x.subs).filter((s) => s && s.t).map((s) => ({ t: String(s.t), d: !!s.d })), slot: num(x.slot), slotDate: date(x.slotDate), doneAt: num(x.doneAt), spent: num(x.spent) || 0, since: num(x.since), pin: date(x.pin), created: num(x.created) || 0 }),
+    people: (x) => ({ ...x, name: str(x.name).trim() || '…', role: str(x.role), city: str(x.city), circle: str(x.circle), every: num(+x.every) || '', next: date(x.next) || '', topic: str(x.topic), notes: str(x.notes), link: str(x.link), bday: /^\d\d-\d\d$/.test(x.bday) ? x.bday : '', log: arr(x.log).filter((l) => l && date(l.d)).map((l) => ({ d: l.d, x: str(l.x) })) }),
+    days: (x) => ({ ...x, prayed: arr(x.prayed).slice(0, 5).map(Boolean), ...(Array.isArray(x.plog) ? { plog: [0, 1, 2, 3, 4].map((i) => { const l = x.plog[i]; return l && ['t', 'l', 'm', 'x', 'n', 'u'].includes(l.s) ? { s: l.s, ...(num(l.at) ? { at: l.at } : {}) } : null; }) } : {}), ...(int(x.made, 1, 999, 0) ? { made: x.made } : {}), ...(x.read === true ? { read: true } : {}), ...(x.hz && num(x.hz.sec) != null ? { hz: { n: int(x.hz.n, 0, 9999, 0), sec: Math.min(86400, Math.max(0, x.hz.sec)) } } : {}), focus: arr(x.focus).filter((f) => f && num(f.m) > 0).slice(0, 500).map((f) => ({ m: Math.min(f.m, 1440), task: str(f.task), ...(num(f.at) ? { at: f.at } : {}), ...(/^[\w-]{1,40}$/.test(f.prof) ? { prof: f.prof } : {}), ...([1, 2, 3].includes(f.q) ? { q: f.q } : {}), ...(str(f.want) ? { want: str(f.want).slice(0, 200) } : {}) })), note: str(x.note), habits: arr(x.habits).filter((h) => typeof h === 'string') }),
+    habits: (x) => ({ ...x, t: str(x.t) || '…', o: num(x.o) || 0 }),
+    money: (x) => ({ kind: ['bill', 'spend', 'debt', 'income', 'goal'].includes(x.kind) ? x.kind : 'spend', t: str(x.t).slice(0, 300), amt: sum(x.amt), cur: coin(x.cur), date: date(x.date), first: date(x.first), rep: ['week', 'month', 'quarter', 'year'].includes(x.rep) ? x.rep : '', cat: CAT.okId(x.cat) ? x.cat : x.kind === 'income' ? 'iother' : 'other', done: x.done === true, dir: x.dir === 'owe' ? 'owe' : 'lent', notes: str(x.notes), parts: arr(x.parts).filter((p) => p && date(p.d) && sum(p.a)).slice(0, 500).map((p) => ({ d: p.d, a: sum(p.a) })), created: num(x.created) || 0 }),
+    shops: (x) => ({ t: str(x.t).slice(0, 300) || '…', cur: coin(x.cur), o: num(x.o) || 0, created: num(x.created) || 0, items: arr(x.items).filter((i) => i && typeof i.t === 'string' && i.t).slice(0, 300).map((i) => ({ t: i.t.slice(0, 300), q: sum(i.q) || 1, p: sum(i.p), on: i.on === true })) }),
+    // only fields the page knows, each checked; anything else in a saved or restored file is dropped
+    settings: (x) => { const o = {}, n = { from: 1439, to: 1440, reserve: 120, lead: 120, asr: 2 }; for (const k in n) if (Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= n[k]) o[k] = x[k]; for (const k of ['prayer', 'sound', 'auto', 'setup', 'langSet', 'prog']) if (typeof x[k] === 'boolean') o[k] = x[k]; for (const k of ['city', 'method', 'ui', 'lang', 'cur', 'quran', 'tr', 'fprof']) if (typeof x[k] === 'string') o[k] = x[k].slice(0, 40); if (Array.isArray(x.clocks)) o.clocks = x.clocks.filter((c) => typeof c === 'string').slice(0, 20); if (x.budget && typeof x.budget === 'object') { o.budget = {}; for (const k of Object.keys(x.budget).slice(0, 200)) if ((k === 'all' || CAT.okId(k)) && sum(x.budget[k])) o.budget[k] = sum(x.budget[k]); } if (Array.isArray(x.cats)) o.cats = CAT.shape(x.cats); if (Array.isArray(x.qaza)) o.qaza = [0, 1, 2, 3, 4].map((i) => int(x.qaza[i], 0, 99999, 0)); if (Array.isArray(x.marks)) o.marks = x.marks.filter((m) => /^\d{1,3}:\d{1,3}$/.test(m)).slice(0, 50); if (x.khatm && date(x.khatm.from) && int(x.khatm.days, 1, 1000, 0)) o.khatm = { from: x.khatm.from, days: x.khatm.days, page: int(x.khatm.page, 0, 6236, 0) }; if (x.hifz && Array.isArray(x.hifz.list) && date(x.hifz.from)) { const l = [...new Set(x.hifz.list.filter((s) => Number.isInteger(s) && s >= 1 && s <= 114))], sp = x.hifz.sp; if (l.length) o.hifz = { list: l, from: x.hifz.from, mins: int(x.hifz.mins, 5, 600, 20), sp: sp && num(sp.n) > 0 && num(sp.r) > 0 ? { n: Math.min(4, sp.n), r: Math.min(4, sp.r) } : null }; } if (Array.isArray(x.filters)) o.filters = x.filters.filter((f) => f && typeof f.q === 'string' && f.q.trim()).slice(0, 30).map((f) => ({ q: f.q.slice(0, 200) })); if (x.quiet && Number.isInteger(x.quiet.from) && Number.isInteger(x.quiet.to) && x.quiet.from !== x.quiet.to && [x.quiet.from, x.quiet.to].every((m) => m >= 0 && m < 1440)) o.quiet = { from: x.quiet.from, to: x.quiet.to }; if (x.stones && typeof x.stones === 'object') { o.stones = {}; for (const k of Object.keys(x.stones).slice(0, 100)) if (/^[a-z]{1,10}\d{0,3}$/.test(k) && date(x.stones[k])) o.stones[k] = x.stones[k]; } if (Array.isArray(x.goals)) o.goals = ['tasks', 'focus', 'verse'].filter((g) => x.goals.includes(g)); if (Number.isInteger(x.arab)) o.arab = int(x.arab, 0, 4, 1); if (Number.isInteger(x.goal)) o.goal = int(x.goal, 0, 960, 120); if (Array.isArray(x.fprofs)) o.fprofs = x.fprofs.slice(0, 12).map(PROFILE).filter(Boolean); if (Object.hasOwn(PROFS, x.prof)) o.prof = x.prof; if (Array.isArray(x.topics)) o.topics = [...new Set(x.topics.filter((t) => typeof t === 'string' && Object.hasOwn(TOPICS, t)))]; if (x.src && typeof x.src === 'object') o.src = Object.fromEntries(SOURCES.filter((q) => typeof x.src[q[0]] === 'boolean').map((q) => [q[0], x.src[q[0]]])); if (Array.isArray(x.feeds)) o.feeds = x.feeds.map((u) => NEWS.web(u)).filter(Boolean).slice(0, 30); if (o.from >= o.to) { delete o.from; delete o.to; } return o; },
+    decks: (x) => ({ t: str(x.t).slice(0, 100) || '…', created: num(x.created) || 0, keep: [0.8, 0.85, 0.9, 0.95].includes(x.keep) ? x.keep : 0.9, perDay: int(x.perDay, 0, 500, 15) }),
+    // s: the memory state that the schedule keeps for a card; log: the last grades
+    cards: (x) => ({ deck: str(x.deck), f: str(x.f).slice(0, 5000), b: str(x.b).slice(0, 5000), created: num(x.created) || 0, off: x.off === true, s: x.s && typeof x.s === 'object' && num(x.s.due) != null ? { due: x.s.due, stability: num(x.s.stability) || 0, difficulty: num(x.s.difficulty) || 0, reps: int(x.s.reps, 0, 1e6, 0), lapses: int(x.s.lapses, 0, 1e6, 0), state: int(x.s.state, 0, 3, 0), steps: int(x.s.steps, 0, 20, 0), last: num(x.s.last), days: num(x.s.days) || 0 } : null }),
+  };
+  // what is remembered about a verse; the key is its number in the surah
+  SHAPE.hifz = (x) => { const v = {}; for (const [a, s] of Object.entries(x.v && typeof x.v === 'object' ? x.v : {}).slice(0, 286)) if (/^\d{1,3}$/.test(a) && s && typeof s === 'object' && num(s.due) != null) v[a] = { due: s.due, stability: Math.max(0.01, num(s.stability) || 0.01), difficulty: Math.min(10, Math.max(1, num(s.difficulty) || 5)), reps: int(s.reps, 0, 1e6, 0), lapses: int(s.lapses, 0, 1e6, 0), state: int(s.state, 1, 3, 2), steps: int(s.steps, 0, 20, 0), days: num(s.days) || 0, last: num(s.last) || 0, born: num(s.born) || 0 }; return { v }; };
+  SHAPE.alerts = (x) => ALERTS.shape(x); SHAPE.notes = (x) => NOTES.shape(x); SHAPE.nhist = (x) => NOTES.shapeH(x);
+  const shape = (l, x) => SHAPE[l](x && typeof x === 'object' ? x : {});
+
+  const bareId = ({ id: _id, ...x }) => x;
+  let send = (l, id) => {                       // one write at a time per item, always the newest
+    const k = l + '/' + id; busy[k] = (busy[k] || 0) + 1; let ok = true;
+    return (chain[k] = (chain[k] || Promise.resolve()).then(async () => { if (busy[k] > 1) return; await DESK.set('lists/' + k, data[l].get(id) || null); if (failed.delete(k) && !failed.size) onError('eSaved'); })
+      .catch((e) => { ok = false; console.error(e); if (failed.has(k)) return; failed.add(k); again(); onError('eDisk'); }).then(() => { busy[k]--; return ok; }));
+  };
+  // a guest looks at samples: nothing is changed and nothing is sent
+  const put = (l, id, v) => { if (!ready || guest) return false; v ? data[l].set(id, clone(v)) : data[l].delete(id); stale(l); send(l, id); onChange(); return true; };
+  let againT = 0; const again = () => { againT ||= setInterval(() => { if (!failed.size) { clearInterval(againT); againT = 0; } failed.forEach((k) => { const i = k.indexOf('/'); busy[k] || send(k.slice(0, i), k.slice(i + 1)); }); }, 15000); };
+
+  // anything that is not a sane number is dropped
+  const takeRates = (r) => { if (!r || !date(r.date) || r.date < RATES.date || !r.tjs) return; for (const k in RATES.tjs) if (k !== 'TJS' && num(r.tjs[k]) > 0 && r.tjs[k] / RATES.tjs[k] < 5 && RATES.tjs[k] / r.tjs[k] < 5) RATES.tjs[k] = r.tjs[k]; RATES.date = r.date; };
+  const boot = async (change, error) => {
+    onChange = change; onError = error; let r;
+    try { r = await DESK.load(); } catch (e) { console.error(e); onError('eLoad'); return; }
+    account = r.account; guest = r.guest === true; policy = r.policy || null; donate = typeof r.donate === 'string' ? r.donate : ''; version = r.version || '';
+    for (const k in r.data) { const m = /^lists\/(\w+)\/(.+)$/.exec(k); if (m && Object.hasOwn(data, m[1])) data[m[1]].set(m[2], shape(m[1], r.data[k])); else if (k.startsWith('prayer/')) Object.assign(prayer, r.data[k].rows || {}); else if (k.startsWith('feeds/')) NEWS.take(k.slice(6), r.data[k]); }
+    LISTS.forEach(stale); takeRates(r.data['rates/latest']); PRAYER.load(prayer); ready = true; onChange();
+    const k = { restored: 'dRestored', lost: 'dLost' }[r.state]; if (k) onError(k);
+  };
+  const putFeed = (k, x) => guest || DESK.set('feeds/' + k, x).catch(console.error);
+  const putRates = async (r) => { if (r.date < RATES.date) return; takeRates(r); if (!guest) await DESK.set('rates/latest', r); onChange(); };
+  const addPrayer = async (rows) => {
+    if (guest) return false;
+    Object.assign(prayer, rows); PRAYER.load(prayer); onChange(); const by = {}; for (const d in prayer) (by[d.slice(0, 7)] ||= {})[d] = prayer[d];
+    for (const m of new Set(Object.keys(rows).map((d) => d.slice(0, 7)))) await DESK.set('prayer/' + m, { rows: by[m], source: 'shuroiulamo.tj' });
+    return true;
+  };
+  // removes every saved item of this person
+  const wipe = async () => { const ids = LISTS.flatMap((l) => [...data[l].keys()].map((id) => [l, id])); for (const [l, id] of ids) data[l].delete(id); LISTS.forEach(stale); failed.clear(); onChange(); await Promise.all(ids.map(([l, id]) => send(l, id))); return !failed.size; };
+  // another computer has changed something: what is not on its way to the disk is read again
+  const refresh = async () => { const r = await DESK.load(); for (const l of LISTS) { const fresh = new Map(); for (const k in r.data) if (k.startsWith(`lists/${l}/`)) { const id = k.slice(l.length + 7); fresh.set(id, busy[l + '/' + id] ? data[l].get(id) : shape(l, r.data[k])); } for (const [id, v] of data[l]) if (busy[l + '/' + id] && v && !fresh.has(id)) fresh.set(id, v); data[l] = fresh; stale(l); } onChange(); };
+  const settled = () => Promise.all(Object.values(chain));
+  return { boot, put, wipe, addPrayer, putFeed, putRates, clone, shape, settled, refresh, LISTS, get ready() { return ready; }, get guest() { return guest; }, get policy() { return policy; }, get donate() { return donate; }, get version() { return version; }, get account() { return account; }, set account(x) { account = x; },
+    count: (l) => data[l].size, all: (l) => listOf(l).slice(), raw: (l, id) => data[l].get(id), get: (l, id) => { const v = data[l].get(id); return v ? { id, ...clone(v) } : null; },
+    // the samples of the guest view; after(): the day is planned once, in memory
+    fill(seed, after) { if (!guest) return; for (const l in seed) data[l] = new Map(seed[l].map((x, i) => [x.id || 'x' + i, shape(l, bareId(x))])); LISTS.forEach(stale); guest = false; const real = send; send = () => {}; try { after?.(); } finally { send = real; guest = true; } } };
+})();
