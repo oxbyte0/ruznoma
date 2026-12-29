@@ -1,6 +1,6 @@
 # Manual
 
-Short version in three languages: [guide](GUIDE.md).
+Short version: [English](GUIDE.md), [Русский](GUIDE.ru.md), [Тоҷикӣ](GUIDE.tg.md).
 
 [First start](#first-start) · [Tabs](#tabs) · [Alerts](#alerts) · [Backups and data](#backups-and-data) · [Updates](#updates) · [Web version](#web-version) · [Slow computers](#slow-computers) · [Questions](#questions)
 

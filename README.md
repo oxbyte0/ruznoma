@@ -3,13 +3,12 @@
 <p align="center"><img alt="Ruznoma: your day, notes, money, prayer times and passwords in one encrypted program" src="docs/img/social.png" width="820"></p>
 
 <p align="center">
+  <a href="https://github.com/oxbyte0/ruznoma/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/oxbyte0/ruznoma"></a>
   <a href="https://github.com/oxbyte0/ruznoma/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/oxbyte0/ruznoma/actions/workflows/test.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
-  <img alt="Systems" src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux%20%7C%20Mac%20%7C%20browser-informational">
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
 </p>
 <!-- donate -->
-
-<p align="center"><a href="docs/GUIDE.md#ruznoma-тоҷикӣ">Тоҷикӣ</a> · <a href="docs/GUIDE.md#ruznoma-русский">Русский</a> · <a href="docs/GUIDE.md">English</a></p>
+<p align="center"><a href="README.tg.md">Тоҷикӣ</a> · <a href="README.ru.md">Русский</a> · <b>English</b></p>
 
 A daily planner, notebook and password vault in one desktop program. It works offline, needs no server, and encrypts everything you write. Usable anywhere, with extra care for Tajikistan and Central Asia.
 
@@ -39,17 +38,21 @@ A daily planner, notebook and password vault in one desktop program. It works of
 
 ## Install
 
-| System | File |
-|---|---|
-| Windows 10, 11 | [Ruznoma-windows-10-11.exe](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-windows-10-11.exe) |
-| Debian, Ubuntu | [Ruznoma-linux.deb](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-linux.deb) |
-| Other Linux | [Ruznoma-linux.AppImage](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-linux.AppImage) |
-| Mac, Apple chip | [Ruznoma-mac-apple.dmg](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-mac-apple.dmg) |
-| Mac, Intel | [Ruznoma-mac-intel.dmg](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-mac-intel.dmg) |
+Download the file for your system. Nothing else is needed.
 
-The files have no commercial signature, so Windows and macOS ask before the first start.
+| System | File | Install |
+|---|---|---|
+| Windows 10, 11 | [Ruznoma-windows-10-11.exe](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-windows-10-11.exe) | Open the file. If Windows says the publisher is unknown: "More info", "Run anyway" |
+| Debian, Ubuntu, Mint | [Ruznoma-linux.deb](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-linux.deb) | `sudo apt install ./Ruznoma-linux.deb` |
+| Other Linux | [Ruznoma-linux.AppImage](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-linux.AppImage) | `chmod +x Ruznoma-linux.AppImage`, then open it |
+| Mac, Apple chip | [Ruznoma-mac-apple.dmg](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-mac-apple.dmg) | Open, drag Ruznoma to Applications. At the first start: System Settings, Privacy & Security, "Open Anyway" |
+| Mac, Intel | [Ruznoma-mac-intel.dmg](https://github.com/oxbyte0/ruznoma/releases/latest/download/Ruznoma-mac-intel.dmg) | The same |
 
-## Build
+The warnings appear because the files have no paid certificate. [All files and checksums](https://github.com/oxbyte0/ruznoma/releases/latest).
+
+Next: [first steps](docs/GUIDE.md).
+
+## Build from source
 
 Node.js 24 is required.
 
@@ -64,7 +67,7 @@ npm start
 
 ## Documentation
 
-[Manual](docs/MANUAL.md) · [Security](docs/SECURITY.md) · [Testing](docs/AUDIT.md) · [Deployment](docs/ENTERPRISE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+[Guide](docs/GUIDE.md) · [Manual](docs/MANUAL.md) · [Security](docs/SECURITY.md) · [Testing](docs/AUDIT.md) · [Deployment](docs/ENTERPRISE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 ## License
 
